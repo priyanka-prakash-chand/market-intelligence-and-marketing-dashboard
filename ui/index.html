@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Intelligence Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════════════════════
+   RESET & VARIABLES
+   ═══════════════════════════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --c-bg:#0b0e14;--c-surface:#131720;--c-card:#171c28;--c-card2:#1c2235;
+  --c-border:#232a3b;--c-border2:#2d3548;
+  --c-text:#e2e8f0;--c-text2:#94a3b8;--c-text3:#64748b;--c-text4:#475569;
+  --c-blue:#3b82f6;--c-blue2:#2563eb;--c-blue-bg:rgba(59,130,246,.12);
+  --c-green:#10b981;--c-green-bg:rgba(16,185,129,.12);
+  --c-red:#ef4444;--c-red-bg:rgba(239,68,68,.12);
+  --c-amber:#f59e0b;--c-amber-bg:rgba(245,158,11,.12);
+  --c-purple:#8b5cf6;--c-purple-bg:rgba(139,92,246,.12);
+  --c-cyan:#06b6d4;--c-cyan-bg:rgba(6,182,212,.12);
+  --c-orange:#f97316;--c-orange-bg:rgba(249,115,22,.12);
+  --c-pink:#ec4899;
+  --radius:14px;--radius-sm:10px;--radius-xs:6px;
+  --shadow:0 1px 3px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.15);
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI','Inter',system-ui,sans-serif;
+  --sidebar-w:256px;
+}
+html{font-size:14px}
+body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);min-height:100vh;overflow-x:hidden;line-height:1.55}
+a{color:var(--c-blue);text-decoration:none}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--c-border);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--c-border2)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   LAYOUT
+   ═══════════════════════════════════════════════════════════════════ */
+.app{display:flex;min-height:100vh}
+
+/* SIDEBAR */
+.sidebar{
+  width:var(--sidebar-w);background:var(--c-surface);border-right:1px solid var(--c-border);
+  position:fixed;top:0;left:0;bottom:0;z-index:200;display:flex;flex-direction:column;
+  transition:transform .25s cubic-bezier(.4,0,.2,1);
+}
+.sidebar-header{padding:20px 18px 16px;border-bottom:1px solid var(--c-border)}
+.sidebar-brand{display:flex;align-items:center;gap:10px}
+.sidebar-brand svg{width:28px;height:28px;flex-shrink:0}
+.sidebar-brand h1{font-size:15px;font-weight:700;background:linear-gradient(135deg,var(--c-blue),var(--c-purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:-.3px}
+.sidebar-brand small{display:block;font-size:10px;color:var(--c-text3);font-weight:400;margin-top:2px;-webkit-text-fill-color:var(--c-text3)}
+
+.sidebar-nav{flex:1;overflow-y:auto;padding:8px 0}
+.nav-group{margin-bottom:4px}
+.nav-group-label{padding:10px 18px 4px;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;color:var(--c-text4)}
+.nav-btn{
+  display:flex;align-items:center;gap:10px;width:100%;padding:9px 18px;
+  background:none;border:none;border-left:3px solid transparent;
+  color:var(--c-text2);font-size:12.5px;cursor:pointer;transition:all .15s;font-family:var(--font)
+}
+.nav-btn:hover{background:var(--c-card);color:var(--c-text)}
+.nav-btn.active{background:var(--c-blue-bg);color:var(--c-blue);border-left-color:var(--c-blue);font-weight:600}
+.nav-btn .icon{font-size:15px;width:20px;text-align:center;flex-shrink:0}
+.nav-btn .badge{margin-left:auto;background:var(--c-red);color:#fff;font-size:9.5px;font-weight:700;padding:1px 7px;border-radius:10px;min-width:20px;text-align:center}
+
+.sidebar-footer{padding:10px 14px;border-top:1px solid var(--c-border)}
+.area-select-wrap label{display:block;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--c-text4);margin-bottom:6px}
+.area-select-wrap select{
+  width:100%;padding:7px 10px;background:var(--c-card);border:1px solid var(--c-border);
+  border-radius:var(--radius-xs);color:var(--c-text);font-size:12px;cursor:pointer;outline:none;font-family:var(--font)
+}
+.area-select-wrap select:focus{border-color:var(--c-blue)}
+
+/* MOBILE TOGGLE */
+.mobile-toggle{
+  display:none;position:fixed;top:12px;left:12px;z-index:300;
+  width:38px;height:38px;border-radius:var(--radius-xs);background:var(--c-surface);
+  border:1px solid var(--c-border);color:var(--c-text);font-size:18px;cursor:pointer;
+  align-items:center;justify-content:center
+}
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:150}
+
+@media(max-width:860px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:translateX(0)}
+  .mobile-toggle{display:flex}
+  .overlay.show{display:block}
+  .main{margin-left:0!important}
+}
+
+/* MAIN */
+.main{margin-left:var(--sidebar-w);flex:1;padding:20px 24px 40px;min-width:0}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PAGE HEADER
+   ═══════════════════════════════════════════════════════════════════ */
+.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.page-head h2{font-size:20px;font-weight:700;letter-spacing:-.3px}
+.page-head p{color:var(--c-text3);font-size:12px;margin-top:2px}
+.head-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 14px;
+  border-radius:var(--radius-xs);border:1px solid var(--c-border);
+  background:var(--c-card);color:var(--c-text);font-size:12px;cursor:pointer;
+  transition:all .15s;font-family:var(--font);white-space:nowrap
+}
+.btn:hover{background:var(--c-card2);border-color:var(--c-border2)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:var(--c-blue);border-color:var(--c-blue2);color:#fff}
+.btn-primary:hover{background:var(--c-blue2)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   KPI CARDS
+   ═══════════════════════════════════════════════════════════════════ */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:22px}
+.kpi{
+  background:var(--c-card);border:1px solid var(--c-border);border-radius:var(--radius);
+  padding:18px 16px;transition:all .2s;position:relative;overflow:hidden
+}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:var(--radius) var(--radius) 0 0;opacity:0;transition:opacity .2s}
+.kpi:hover{border-color:var(--c-border2);transform:translateY(-1px)}.kpi:hover::before{opacity:1}
+.kpi:nth-child(1)::before{background:var(--c-blue)}
+.kpi:nth-child(2)::before{background:var(--c-purple)}
+.kpi:nth-child(3)::before{background:var(--c-green)}
+.kpi:nth-child(4)::before{background:var(--c-amber)}
+.kpi:nth-child(5)::before{background:var(--c-red)}
+.kpi:nth-child(6)::before{background:var(--c-cyan)}
+.kpi-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.9px;color:var(--c-text3);margin-bottom:6px}
+.kpi-val{font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1.15}
+.kpi-sub{font-size:11px;margin-top:5px;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--radius-xs)}
+.kpi-sub.up{color:var(--c-green);background:var(--c-green-bg)}
+.kpi-sub.down{color:var(--c-red);background:var(--c-red-bg)}
+.kpi-sub.flat{color:var(--c-amber);background:var(--c-amber-bg)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CARDS & GRID
+   ═══════════════════════════════════════════════════════════════════ */
+.row{display:grid;gap:18px;margin-bottom:22px}
+.row-2{grid-template-columns:1fr 1fr}
+.row-3{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:1100px){.row-3{grid-template-columns:1fr 1fr}}
+@media(max-width:720px){.row-2,.row-3{grid-template-columns:1fr}}
+
+.card{background:var(--c-card);border:1px solid var(--c-border);border-radius:var(--radius);overflow:hidden}
+.card-head{padding:14px 18px;border-bottom:1px solid var(--c-border);display:flex;align-items:center;justify-content:space-between}
+.card-head h3{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.card-body{padding:18px}
+.card-body.flush{padding:0}
+.chart-wrap{position:relative;height:300px;width:100%}
+.chart-wrap.tall{height:340px}
+.chart-wrap.short{height:240px}
+
+/* ═══════════════════════════════════════════════════════════════════
+   HEAT MAP
+   ═══════════════════════════════════════════════════════════════════ */
+.heat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:10px}
+.heat-tile{
+  padding:16px 10px;border-radius:var(--radius-sm);text-align:center;
+  transition:transform .15s;cursor:default;border:1px solid transparent
+}
+.heat-tile:hover{transform:scale(1.04)}
+.heat-tile .h-area{font-size:11px;font-weight:700;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.heat-tile .h-val{font-size:28px;font-weight:800;line-height:1.1}
+.heat-tile .h-label{font-size:9.5px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;margin-top:3px;opacity:.85}
+.heat-cold{background:linear-gradient(135deg,#1a2744,#1e3a5f);border-color:#2563eb22;color:#93c5fd}
+.heat-cool{background:linear-gradient(135deg,#122b3d,#164e63);border-color:#0891b222;color:#67e8f9}
+.heat-warm{background:linear-gradient(135deg,#3d2608,#78350f);border-color:#f59e0b22;color:#fcd34d}
+.heat-hot{background:linear-gradient(135deg,#450a0a,#7f1d1d);border-color:#ef444422;color:#fca5a5}
+.heat-fire{background:linear-gradient(135deg,#7f1d1d,#92400e);border-color:#ef444455;color:#fff}
+
+/* ═══════════════════════════════════════════════════════════════════
+   OPPORTUNITY TILES
+   ═══════════════════════════════════════════════════════════════════ */
+.opp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}
+.opp-tile{padding:14px 12px;border-radius:var(--radius-sm);text-align:center;transition:transform .15s;cursor:default;border:1px solid transparent}
+.opp-tile:hover{transform:scale(1.03)}
+.opp-tile .o-area{font-size:11px;font-weight:700;margin-bottom:2px}
+.opp-tile .o-type{font-size:9px;text-transform:uppercase;letter-spacing:.6px;opacity:.8;margin-bottom:4px}
+.opp-tile .o-val{font-size:24px;font-weight:800;line-height:1.1}
+.opp-tile .o-label{font-size:9.5px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;margin-top:2px;opacity:.85}
+.opp-low{background:linear-gradient(135deg,#1a2744,#1e3a5f);border-color:#2563eb22;color:#93c5fd}
+.opp-moderate{background:linear-gradient(135deg,#122b3d,#164e63);border-color:#0891b222;color:#67e8f9}
+.opp-good{background:linear-gradient(135deg,#064e3b,#065f46);border-color:#10b98122;color:#6ee7b7}
+.opp-strong{background:linear-gradient(135deg,#3d2608,#78350f);border-color:#f59e0b22;color:#fcd34d}
+
+/* ═══════════════════════════════════════════════════════════════════
+   BENCHMARK BAR
+   ═══════════════════════════════════════════════════════════════════ */
+.bench-bar{display:flex;align-items:center;gap:8px}
+.bench-track{flex:1;background:var(--c-surface);border-radius:4px;height:8px;overflow:hidden;min-width:80px}
+.bench-fill{height:100%;border-radius:4px;transition:width .6s ease}
+.bench-val{font-size:12px;font-weight:700;min-width:36px;text-align:right}
+.rank-badge{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:11px;font-weight:800}
+.rank-1{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff}
+.rank-2{background:linear-gradient(135deg,#94a3b8,#64748b);color:#fff}
+.rank-3{background:linear-gradient(135deg,#b45309,#92400e);color:#fff}
+.rank-n{background:var(--c-card2);color:var(--c-text2)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DATA TABLE
+   ═══════════════════════════════════════════════════════════════════ */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{text-align:left;padding:10px 16px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--c-text4);background:var(--c-surface);border-bottom:1px solid var(--c-border);position:sticky;top:0;z-index:1}
+.tbl td{padding:11px 16px;font-size:12.5px;border-bottom:1px solid var(--c-border)}
+.tbl tbody tr:hover td{background:var(--c-card2)}
+.tbl .name{font-weight:600;color:var(--c-blue)}
+.share-bar{background:var(--c-surface);border-radius:3px;height:5px;overflow:hidden;min-width:70px}
+.share-bar .fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--c-blue),var(--c-purple))}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ALERTS
+   ═══════════════════════════════════════════════════════════════════ */
+.alert-list{max-height:420px;overflow-y:auto}
+.alert-row{display:flex;gap:12px;padding:11px 16px;border-bottom:1px solid var(--c-border);transition:background .12s;cursor:default}
+.alert-row:hover{background:var(--c-card2)}
+.alert-row.unread{border-left:3px solid var(--c-blue)}
+.alert-dot{width:34px;height:34px;border-radius:var(--radius-xs);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.alert-dot.critical{background:var(--c-red-bg);color:var(--c-red)}
+.alert-dot.warning{background:var(--c-amber-bg);color:var(--c-amber)}
+.alert-dot.info{background:var(--c-blue-bg);color:var(--c-blue)}
+.alert-body{flex:1;min-width:0}
+.alert-body .title{font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alert-body .meta{font-size:10.5px;color:var(--c-text4);margin-top:2px}
+
+/* ═══════════════════════════════════════════════════════════════════
+   FEEDS (NEWS / SOCIAL)
+   ═══════════════════════════════════════════════════════════════════ */
+.feed{max-height:420px;overflow-y:auto}
+.feed-row{padding:11px 16px;border-bottom:1px solid var(--c-border);transition:background .12s}
+.feed-row:hover{background:var(--c-card2)}
+.feed-row .f-title{font-size:12.5px;font-weight:500;margin-bottom:3px;line-height:1.4}
+.feed-row .f-meta{font-size:10.5px;color:var(--c-text4);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:var(--radius-xs);font-size:10px;font-weight:600}
+.pill-pos{color:var(--c-green);background:var(--c-green-bg)}
+.pill-neg{color:var(--c-red);background:var(--c-red-bg)}
+.pill-neu{color:var(--c-amber);background:var(--c-amber-bg)}
+.plat{padding:1px 7px;border-radius:var(--radius-xs);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.plat-twitter{background:#1d4ed8;color:#bfdbfe}
+.plat-reddit{background:#7f1d1d;color:#fecaca}
+.plat-facebook{background:#1e3a5f;color:#bfdbfe}
+.plat-instagram{background:linear-gradient(135deg,#7c3aed,#db2777);color:#fce7f3}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TABS
+   ═══════════════════════════════════════════════════════════════════ */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--c-border);background:var(--c-card);border-radius:var(--radius) var(--radius) 0 0;overflow-x:auto}
+.tab-btn{
+  padding:11px 18px;font-size:12px;color:var(--c-text3);cursor:pointer;
+  border:none;background:none;border-bottom:2px solid transparent;
+  transition:all .15s;white-space:nowrap;font-family:var(--font)
+}
+.tab-btn:hover{color:var(--c-text)}
+.tab-btn.on{color:var(--c-blue);border-bottom-color:var(--c-blue);font-weight:600}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PAGES
+   ═══════════════════════════════════════════════════════════════════ */
+.page{display:none;animation:fadeUp .25s ease}
+.page.show{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* ═══════════════════════════════════════════════════════════════════
+   EMPTY / LOADING / WELCOME
+   ═══════════════════════════════════════════════════════════════════ */
+.empty{text-align:center;padding:36px 20px;color:var(--c-text3)}
+.empty .e-icon{font-size:36px;margin-bottom:10px}
+.empty p{font-size:13px}
+
+.loading-bar{position:fixed;top:0;left:0;right:0;height:3px;z-index:999;overflow:hidden;display:none}
+.loading-bar.active{display:block}
+.loading-bar::after{content:'';display:block;height:100%;background:linear-gradient(90deg,transparent,var(--c-blue),transparent);animation:loadSlide 1.2s ease infinite;width:40%}
+@keyframes loadSlide{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
+
+.welcome{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:60vh;text-align:center;padding:40px 20px
+}
+.welcome .w-icon{font-size:56px;margin-bottom:16px}
+.welcome h2{font-size:22px;font-weight:700;margin-bottom:8px}
+.welcome p{color:var(--c-text3);font-size:13.5px;max-width:440px;margin-bottom:24px;line-height:1.6}
+
+/* ═══════════════════════════════════════════════════════════════════
+   UTILITIES
+   ═══════════════════════════════════════════════════════════════════ */
+.mt{margin-top:22px}
+.gap-sm{gap:10px}
+.tbl-wrap{max-height:360px;overflow-y:auto}
+</style>
+</head>
+<body>
+
+<!-- LOADING BAR -->
+<div class="loading-bar" id="loadBar"></div>
+
+<!-- MOBILE BUTTON -->
+<button class="mobile-toggle" id="mobileBtn" aria-label="Menu">☰</button>
+<div class="overlay" id="overlay"></div>
+
+<div class="app">
+<!-- ════════════════════════════════════════════════════════════════
+     SIDEBAR
+     ════════════════════════════════════════════════════════════════ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-brand">
+      <svg viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="6" fill="url(#g)"/><path d="M7 18V14M11 18V10M15 18V12M19 18V8M21 18V8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><defs><linearGradient id="g" x1="0" y1="0" x2="28" y2="28"><stop stop-color="#3b82f6"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs></svg>
+      <h1>Market Intel<small>Competitive Intelligence</small></h1>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-group">
+      <div class="nav-group-label">Overview</div>
+      <button class="nav-btn active" data-p="dashboard"><span class="icon">📊</span>Dashboard</button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Analytics</div>
+      <button class="nav-btn" data-p="prices"><span class="icon">💰</span>Price Tracker</button>
+      <button class="nav-btn" data-p="velocity"><span class="icon">⚡</span>Listing Velocity</button>
+      <button class="nav-btn" data-p="heat"><span class="icon">🔥</span>Market Heat Index</button>
+      <button class="nav-btn" data-p="benchmark"><span class="icon">🏆</span>Benchmarking</button>
+      <button class="nav-btn" data-p="aging"><span class="icon">📦</span>Inventory Aging</button>
+      <button class="nav-btn" data-p="opportunity"><span class="icon">🎯</span>Opportunities</button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Intelligence</div>
+      <button class="nav-btn" data-p="competitors"><span class="icon">🏢</span>Competitors</button>
+      <button class="nav-btn" data-p="alerts"><span class="icon">🔔</span>Alerts<span class="badge" id="alertBadge">0</span></button>
+      <button class="nav-btn" data-p="news"><span class="icon">📰</span>News & Social</button>
+    </div>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="area-select-wrap">
+      <label>Filter by Area</label>
+      <select id="areaSel"><option value="">All Areas</option></select>
+    </div>
+  </div>
+</aside>
+
+<!-- ════════════════════════════════════════════════════════════════
+     MAIN
+     ════════════════════════════════════════════════════════════════ -->
+<main class="main">
+
+<!-- ─── DASHBOARD ──────────────────────────────────────────────── -->
+<section id="pg-dashboard" class="page show">
+  <div class="page-head">
+    <div><h2>Dashboard Overview</h2><p>Real-time competitive market intelligence</p></div>
+    <div class="head-actions">
+      <button class="btn" onclick="go()">🔄 Refresh</button>
+      <button class="btn btn-primary" id="seedBtn" onclick="seedData()">📊 Load Demo Data</button>
+    </div>
+  </div>
+  <div id="welcomeBox"></div>
+  <div id="dashContent" style="display:none">
+    <div class="kpis" id="kpis">
+      <div class="kpi"><div class="kpi-label">Active Listings</div><div class="kpi-val" id="k-listings">—</div></div>
+      <div class="kpi"><div class="kpi-label">Competitors</div><div class="kpi-val" id="k-comp">—</div></div>
+      <div class="kpi"><div class="kpi-label">Avg. Price</div><div class="kpi-val" id="k-avg">—</div><div class="kpi-sub flat" id="k-trend">—</div></div>
+      <div class="kpi"><div class="kpi-label">Median Price</div><div class="kpi-val" id="k-med">—</div></div>
+      <div class="kpi"><div class="kpi-label">Market Heat</div><div class="kpi-val" id="k-heat">—</div><div class="kpi-sub flat" id="k-top">—</div></div>
+      <div class="kpi"><div class="kpi-label">Unread Alerts</div><div class="kpi-val" id="k-alerts">—</div></div>
+    </div>
+    <div class="row row-2">
+      <div class="card"><div class="card-head"><h3>💰 Price Trends (30d)</h3></div><div class="card-body"><div class="chart-wrap"><canvas id="cPriceOv"></canvas></div></div></div>
+      <div class="card"><div class="card-head"><h3>🔥 Market Heat by Area</h3></div><div class="card-body"><div id="heatOv" class="heat-grid"></div></div></div>
+    </div>
+    <div class="row row-2">
+      <div class="card"><div class="card-head"><h3>🔔 Recent Alerts</h3></div><div class="card-body flush"><div class="alert-list" id="dAlerts"></div></div></div>
+      <div class="card"><div class="card-head"><h3>📰 Latest News</h3></div><div class="card-body flush"><div class="feed" id="dNews"></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── PRICE TRACKER ─────────────────────────────────────────── -->
+<section id="pg-prices" class="page">
+  <div class="page-head"><div><h2>Price Tracker</h2><p>Track pricing trends and competitor comparison</p></div></div>
+  <div class="card"><div class="card-head"><h3>📈 Price Trend Analysis</h3></div><div class="card-body"><div class="chart-wrap tall"><canvas id="cPriceFull"></canvas></div></div></div>
+  <div class="row row-2 mt">
+    <div class="card"><div class="card-head"><h3>🏢 Competitor Price Comparison</h3></div><div class="card-body"><div class="chart-wrap"><canvas id="cPriceComp"></canvas></div></div></div>
+    <div class="card"><div class="card-head"><h3>📊 Price Distribution</h3></div><div class="card-body"><div class="chart-wrap"><canvas id="cPriceDist"></canvas></div></div></div>
+  </div>
+</section>
+
+<!-- ─── LISTING VELOCITY ──────────────────────────────────────── -->
+<section id="pg-velocity" class="page">
+  <div class="page-head"><div><h2>Listing Velocity</h2><p>Market activity speed and absorption metrics</p></div></div>
+  <div class="card"><div class="card-head"><h3>⚡ New vs Sold Listings (Daily)</h3></div><div class="card-body"><div class="chart-wrap tall"><canvas id="cVelFull"></canvas></div></div></div>
+  <div class="row row-2 mt">
+    <div class="card"><div class="card-head"><h3>📉 Absorption Rate Trend</h3></div><div class="card-body"><div class="chart-wrap"><canvas id="cAbsorb"></canvas></div></div></div>
+    <div class="card"><div class="card-head"><h3>🗺️ Area Velocity Comparison</h3></div><div class="card-body flush"><div class="tbl-wrap"><table class="tbl" id="velTbl"><thead><tr><th>Area</th><th>Avg Daily New</th><th>Avg Daily Sold</th><th>Absorption</th><th>Trend</th></tr></thead><tbody></tbody></table></div></div></div>
+  </div>
+</section>
+
+<!-- ─── HEAT INDEX ─────────────────────────────────────────────── -->
+<section id="pg-heat" class="page">
+  <div class="page-head"><div><h2>Market Heat Index</h2><p>Composite market temperature (0–100) across all areas</p></div></div>
+  <div class="card"><div class="card-head"><h3>🌡️ Heat Index Map</h3></div><div class="card-body"><div id="heatFull" class="heat-grid"></div></div></div>
+  <div class="row row-2 mt">
+    <div class="card"><div class="card-head"><h3>📈 Heat Trend (30 Days)</h3></div><div class="card-body"><div class="chart-wrap tall"><canvas id="cHeatTrend"></canvas></div></div></div>
+    <div class="card"><div class="card-head"><h3>🎯 Component Breakdown</h3></div><div class="card-body"><div class="chart-wrap tall"><canvas id="cHeatRadar"></canvas></div></div></div>
+  </div>
+</section>
+
+<!-- ─── COMPETITOR BENCHMARKING ────────────────────────────────── -->
+<section id="pg-benchmark" class="page">
+  <div class="page-head"><div><h2>Competitor Benchmarking</h2><p>Multi-dimensional scoring across pricing, coverage, diversity, freshness, and dominance</p></div></div>
+  <div class="card">
+    <div class="card-head"><h3>🏆 Benchmark Rankings</h3></div>
+    <div class="card-body flush">
+      <div class="tbl-wrap" style="max-height:none">
+        <table class="tbl" id="benchTbl">
+          <thead><tr><th>Rank</th><th>Competitor</th><th>Score</th><th>Pricing</th><th>Coverage</th><th>Diversity</th><th>Freshness</th><th>Aggressiveness</th><th>Dominance</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="row row-2 mt">
+    <div class="card"><div class="card-head"><h3>📊 Benchmark Scores</h3></div><div class="card-body"><div class="chart-wrap tall"><canvas id="cBenchBar"></canvas></div></div></div>
+    <div class="card"><div class="card-head"><h3>🎯 Dimension Radar</h3></div><div class="card-body"><div class="chart-wrap tall"><canvas id="cBenchRadar"></canvas></div></div></div>
+  </div>
+</section>
+
+<!-- ─── INVENTORY AGING ───────────────────────────────────────── -->
+<section id="pg-aging" class="page">
+  <div class="page-head"><div><h2>Inventory Aging Analysis</h2><p>Days-on-market distribution, stale inventory tracking, and at-risk listings</p></div></div>
+  <div class="kpis" id="agingKpis">
+    <div class="kpi"><div class="kpi-label">Total Active</div><div class="kpi-val" id="ak-total">—</div></div>
+    <div class="kpi"><div class="kpi-label">Avg DOM</div><div class="kpi-val" id="ak-avg">—</div></div>
+    <div class="kpi"><div class="kpi-label">Median DOM</div><div class="kpi-val" id="ak-med">—</div></div>
+    <div class="kpi"><div class="kpi-label">Stale Rate</div><div class="kpi-val" id="ak-stale">—</div></div>
+  </div>
+  <div class="row row-2">
+    <div class="card"><div class="card-head"><h3>📊 Aging Distribution</h3></div><div class="card-body"><div class="chart-wrap"><canvas id="cAgingDist"></canvas></div></div></div>
+    <div class="card"><div class="card-head"><h3>🏠 DOM by Property Type</h3></div><div class="card-body"><div class="chart-wrap"><canvas id="cAgingType"></canvas></div></div></div>
+  </div>
+  <div class="row row-2">
+    <div class="card"><div class="card-head"><h3>💰 DOM by Price Bracket</h3></div><div class="card-body"><div class="chart-wrap"><canvas id="cAgingPrice"></canvas></div></div></div>
+    <div class="card">
+      <div class="card-head"><h3>⚠️ At-Risk Listings</h3></div>
+      <div class="card-body flush">
+        <div class="tbl-wrap"><table class="tbl" id="riskTbl"><thead><tr><th>Listing</th><th>Area</th><th>Price</th><th>DOM</th><th>Area Avg</th><th>Overage</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── MARKET OPPORTUNITY ────────────────────────────────────── -->
+<section id="pg-opportunity" class="page">
+  <div class="page-head"><div><h2>Market Opportunities</h2><p>Under-served and under-valued segments ranked by opportunity score</p></div></div>
+  <div class="card"><div class="card-head"><h3>🗺️ Area Opportunity Scores</h3></div><div class="card-body"><div id="oppGrid" class="opp-grid"></div></div></div>
+  <div class="row row-2 mt">
+    <div class="card"><div class="card-head"><h3>🎯 Top 10 Segment Opportunities</h3></div><div class="card-body"><div class="chart-wrap tall"><canvas id="cOppBar"></canvas></div></div></div>
+    <div class="card"><div class="card-head"><h3>📊 Opportunity Components</h3></div><div class="card-body"><div class="chart-wrap tall"><canvas id="cOppRadar"></canvas></div></div></div>
+  </div>
+  <div class="card mt">
+    <div class="card-head"><h3>📋 All Segments</h3></div>
+    <div class="card-body flush">
+      <div class="tbl-wrap" style="max-height:400px"><table class="tbl" id="oppTbl"><thead><tr><th>Area</th><th>Type</th><th>Active</th><th>Score</th><th>Label</th><th>Supply Gap</th><th>Momentum</th><th>Low Comp</th><th>Absorption</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── COMPETITORS ────────────────────────────────────────────── -->
+<section id="pg-competitors" class="page">
+  <div class="page-head"><div><h2>Competitor Analysis</h2><p>Track and compare competitor performance</p></div></div>
+  <div class="card"><div class="card-body flush"><div class="tbl-wrap" style="max-height:none"><table class="tbl" id="compTbl"><thead><tr><th>Competitor</th><th>Market Share</th><th>Active Listings</th><th>Avg Price</th><th>Avg $/sqft</th><th>Avg DOM</th></tr></thead><tbody></tbody></table></div></div></div>
+  <div class="row row-2 mt">
+    <div class="card"><div class="card-head"><h3>🥧 Market Share</h3></div><div class="card-body"><div class="chart-wrap"><canvas id="cShare"></canvas></div></div></div>
+    <div class="card"><div class="card-head"><h3>💵 Avg Price by Competitor</h3></div><div class="card-body"><div class="chart-wrap"><canvas id="cCompPrice"></canvas></div></div></div>
+  </div>
+</section>
+
+<!-- ─── ALERTS ─────────────────────────────────────────────────── -->
+<section id="pg-alerts" class="page">
+  <div class="page-head"><div><h2>Alerts Center</h2><p>Price changes, velocity spikes, and market warnings</p></div></div>
+  <div class="tabs" id="alertTabs">
+    <button class="tab-btn on" data-f="">All</button>
+    <button class="tab-btn" data-f="price_change">💰 Price Changes</button>
+    <button class="tab-btn" data-f="velocity_spike">⚡ Velocity Spikes</button>
+    <button class="tab-btn" data-f="heat_index">🔥 Heat Index</button>
+    <button class="tab-btn" data-f="sentiment_shift">📊 Sentiment</button>
+  </div>
+  <div class="card" style="border-radius:0 0 var(--radius) var(--radius)"><div class="card-body flush"><div class="alert-list" id="alertsFull" style="max-height:600px"></div></div></div>
+</section>
+
+<!-- ─── NEWS & SOCIAL ──────────────────────────────────────────── -->
+<section id="pg-news" class="page">
+  <div class="page-head"><div><h2>News & Social Intelligence</h2><p>Market news and social media sentiment</p></div></div>
+  <div class="row row-2">
+    <div class="card"><div class="card-head"><h3>📰 Latest Market News</h3></div><div class="card-body flush"><div class="feed" id="newsFull" style="max-height:550px"></div></div></div>
+    <div class="card"><div class="card-head"><h3>💬 Social Media Feed</h3></div><div class="card-body flush"><div class="feed" id="socialFull" style="max-height:550px"></div></div></div>
+  </div>
+  <div class="card mt"><div class="card-head"><h3>😊 Sentiment by Platform</h3></div><div class="card-body"><div class="chart-wrap"><canvas id="cSentiment"></canvas></div></div></div>
+</section>
+
+</main>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════
+     JAVASCRIPT
+     ════════════════════════════════════════════════════════════════ -->
+<script>
+const API = location.origin+'/api';
+let area='';
+let C={};  // chart instances
+const COLORS=['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#f97316','#06b6d4','#ec4899','#14b8a6','#a855f7'];
+let hasData=false;
+
+/* ── helpers ───────────────────────────────────────────────────── */
+const $=s=>document.querySelector(s);
+const $$=s=>document.querySelectorAll(s);
+const fmt=n=>{if(n==null)return'—';if(n>=1e6)return'$'+(n/1e6).toFixed(1)+'M';if(n>=1e3)return'$'+(n/1e3).toFixed(0)+'K';return'$'+n.toFixed(0)};
+const fmtN=n=>n==null?'—':n.toLocaleString();
+const ago=d=>{if(!d)return'';const h=Math.floor((Date.now()-new Date(d))/36e5);return h<1?'Just now':h<24?h+'h ago':Math.floor(h/24)+'d ago'};
+function pill(s){return s>.15?`<span class="pill pill-pos">▲ ${s.toFixed(2)}</span>`:s<-.15?`<span class="pill pill-neg">▼ ${s.toFixed(2)}</span>`:`<span class="pill pill-neu">● ${s.toFixed(2)}</span>`}
+
+async function api(path){
+  const sep=path.includes('?')?'&':'?';
+  const u=area?`${API}${path}${sep}area=${encodeURIComponent(area)}`:`${API}${path}`;
+  const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json();
+}
+
+function showLoad(on){$('#loadBar').classList.toggle('active',on)}
+function kill(id){if(C[id]){C[id].destroy();delete C[id]}}
+
+function cOpts(extra={}){
+  return{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}},...(extra.plugins||{})},
+    scales:{x:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}},y:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}},...(extra.scales||{})}}
+}
+
+function benchColor(score){
+  if(score>=75)return'#10b981';if(score>=55)return'#3b82f6';
+  if(score>=35)return'#f59e0b';return'#ef4444';
+}
+
+/* ── navigation ────────────────────────────────────────────────── */
+$$('.nav-btn').forEach(b=>b.onclick=()=>{
+  $$('.nav-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+  $$('.page').forEach(p=>p.classList.remove('show'));
+  $('#pg-'+b.dataset.p).classList.add('show');
+  go(b.dataset.p);
+  $('#sidebar').classList.remove('open');$('#overlay').classList.remove('show');
+});
+
+$('#mobileBtn').onclick=()=>{$('#sidebar').classList.toggle('open');$('#overlay').classList.toggle('show')};
+$('#overlay').onclick=()=>{$('#sidebar').classList.remove('open');$('#overlay').classList.remove('show')};
+$('#areaSel').onchange=e=>{area=e.target.value;go()};
+
+$$('#alertTabs .tab-btn').forEach(t=>t.onclick=()=>{
+  $$('#alertTabs .tab-btn').forEach(x=>x.classList.remove('on'));t.classList.add('on');
+  loadAlerts(t.dataset.f);
+});
+
+/* ── page router ───────────────────────────────────────────────── */
+function go(p){
+  p=p||$('.nav-btn.active')?.dataset.p||'dashboard';
+  showLoad(true);
+  ({dashboard:loadDash,prices:loadPrices,velocity:loadVelocity,heat:loadHeat,
+    benchmark:loadBenchmark,aging:loadAging,opportunity:loadOpportunity,
+    competitors:loadComp,alerts:()=>loadAlerts(''),news:loadNews}[p]||loadDash)()
+    .catch(e=>console.error(e)).finally(()=>showLoad(false));
+}
+
+/* ── welcome screen ────────────────────────────────────────────── */
+function showWelcome(){
+  $('#welcomeBox').innerHTML=`
+    <div class="welcome">
+      <div class="w-icon">📊</div>
+      <h2>Welcome to Market Intelligence</h2>
+      <p>Your competitive market intelligence dashboard is ready. Load demo data to explore price tracking, listing velocity, market heat index, competitor benchmarking, inventory aging, and market opportunities.</p>
+      <button class="btn btn-primary" onclick="seedData()" style="font-size:14px;padding:10px 24px">📊 Load Demo Data to Get Started</button>
+    </div>`;
+  $('#dashContent').style.display='none';
+}
+function hideWelcome(){$('#welcomeBox').innerHTML='';$('#dashContent').style.display='block'}
+
+/* ════════════════════════════════════════════════════════════════
+   DASHBOARD
+   ════════════════════════════════════════════════════════════════ */
+async function loadDash(){
+  const [sum,alerts,news]=await Promise.all([api('/dashboard/summary'),api('/alerts?limit=8'),api('/news?limit=8')]);
+  if(!sum.total_listings&&!sum.total_competitors){showWelcome();return}
+  hideWelcome();hasData=true;
+
+  $('#k-listings').textContent=fmtN(sum.total_listings);
+  $('#k-comp').textContent=sum.total_competitors;
+  $('#k-avg').textContent=fmt(sum.avg_price);
+  $('#k-med').textContent=fmt(sum.median_price);
+  $('#k-heat').textContent=sum.market_heat_overall.toFixed(1);
+  $('#k-alerts').textContent=sum.total_alerts_unread;
+  $('#alertBadge').textContent=sum.total_alerts_unread;
+
+  const tc=sum.price_trend==='rising'?'up':sum.price_trend==='falling'?'down':'flat';
+  const ti=sum.price_trend==='rising'?'▲':sum.price_trend==='falling'?'▼':'●';
+  $('#k-trend').className='kpi-sub '+tc;$('#k-trend').textContent=ti+' '+sum.price_trend;
+  $('#k-top').className='kpi-sub flat';$('#k-top').textContent='🔥 '+sum.top_area;
+
+  const sel=$('#areaSel');const cv=sel.value;
+  sel.innerHTML='<option value="">All Areas</option>';
+  sum.areas.forEach(a=>{const o=document.createElement('option');o.value=a;o.textContent=a;if(a===cv)o.selected=true;sel.appendChild(o)});
+
+  const pd=await api('/analytics/price-tracker?days=30');
+  renderPriceChart(pd,'cPriceOv','price-ov');
+
+  const hd=await api('/analytics/market-heat');
+  renderHeat(hd,'heatOv');
+
+  renderAlerts(alerts,'dAlerts');
+  renderNews(news,'dNews');
+}
+
+/* ════════════════════════════════════════════════════════════════
+   PRICE TRACKER
+   ════════════════════════════════════════════════════════════════ */
+async function loadPrices(){
+  const [trend,comp,dist]=await Promise.all([api('/analytics/price-tracker?days=90'),api('/analytics/price-comparison'),api('/analytics/price-distribution')]);
+
+  kill('price-full');
+  const lbl=trend.data_points.map(d=>d.date.slice(5));
+  C['price-full']=new Chart($('#cPriceFull'),{type:'line',data:{labels:lbl,datasets:[
+    {label:'Avg Price',data:trend.data_points.map(d=>d.avg_price),borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.08)',fill:true,tension:.4,pointRadius:1,borderWidth:2},
+    {label:'Median',data:trend.data_points.map(d=>d.median_price),borderColor:'#10b981',borderDash:[4,4],tension:.4,pointRadius:0,borderWidth:1.5},
+    {label:'Min',data:trend.data_points.map(d=>d.min_price),borderColor:'rgba(100,116,139,.3)',borderDash:[2,2],tension:.4,pointRadius:0,borderWidth:1},
+    {label:'Max',data:trend.data_points.map(d=>d.max_price),borderColor:'rgba(100,116,139,.3)',borderDash:[2,2],tension:.4,pointRadius:0,borderWidth:1}
+  ]},options:cOpts({scales:{x:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}},y:{ticks:{color:'#64748b',font:{size:10},callback:v=>fmt(v)},grid:{color:'#232a3b'}}}})});
+
+  kill('price-comp');
+  C['price-comp']=new Chart($('#cPriceComp'),{type:'bar',data:{labels:comp.map(c=>c.competitor_name),datasets:[
+    {label:'Avg Price',data:comp.map(c=>c.avg_price),backgroundColor:'#3b82f6cc',borderRadius:5},
+    {label:'Avg $/sqft ×1K',data:comp.map(c=>c.avg_price_per_sqft*1000),backgroundColor:'#10b981cc',borderRadius:5}
+  ]},options:cOpts({scales:{x:{ticks:{color:'#64748b',font:{size:9}},grid:{color:'#232a3b'}},y:{ticks:{color:'#64748b',font:{size:10},callback:v=>fmt(v)},grid:{color:'#232a3b'}}}})});
+
+  kill('price-dist');
+  if(dist.percentiles){
+    const pL=['Min','P10','P25','Median','P75','P90','Max'];
+    const pV=[dist.min,dist.percentiles.p10,dist.percentiles.p25,dist.percentiles.p50,dist.percentiles.p75,dist.percentiles.p90,dist.max];
+    C['price-dist']=new Chart($('#cPriceDist'),{type:'bar',data:{labels:pL,datasets:[{data:pV,backgroundColor:pL.map((_,i)=>COLORS[i]+'cc'),borderRadius:5}]},
+      options:cOpts({plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}},y:{ticks:{color:'#64748b',font:{size:10},callback:v=>fmt(v)},grid:{color:'#232a3b'}}}})});
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   LISTING VELOCITY
+   ════════════════════════════════════════════════════════════════ */
+async function loadVelocity(){
+  const [vel,vc]=await Promise.all([api('/analytics/listing-velocity?days=30'),api('/analytics/velocity-comparison')]);
+
+  kill('vel-full');
+  const lbl=vel.data_points.map(d=>d.date.slice(5));
+  C['vel-full']=new Chart($('#cVelFull'),{type:'bar',data:{labels:lbl,datasets:[
+    {label:'New Listings',data:vel.data_points.map(d=>d.new_listings),backgroundColor:'#3b82f6aa',borderRadius:3},
+    {label:'Sold',data:vel.data_points.map(d=>d.sold_listings),backgroundColor:'#10b981aa',borderRadius:3},
+    {label:'Delisted',data:vel.data_points.map(d=>d.delisted),backgroundColor:'#ef4444aa',borderRadius:3}
+  ]},options:cOpts()});
+
+  kill('absorb');
+  C['absorb']=new Chart($('#cAbsorb'),{type:'line',data:{labels:lbl,datasets:[{
+    label:'Absorption Rate',data:vel.data_points.map(d=>d.absorption_rate*100),
+    borderColor:'#8b5cf6',backgroundColor:'rgba(139,92,246,.1)',fill:true,tension:.4,pointRadius:2,borderWidth:2
+  }]},options:cOpts({scales:{x:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}},y:{ticks:{color:'#64748b',font:{size:10},callback:v=>v.toFixed(1)+'%'},grid:{color:'#232a3b'}}}})});
+
+  const tb=$('#velTbl tbody');
+  tb.innerHTML=vc.map(a=>{
+    const ic=a.trend==='accelerating'?'🟢 ▲':a.trend==='decelerating'?'🔴 ▼':'🟡 ●';
+    return`<tr><td><strong>${a.area}</strong></td><td>${a.avg_daily_new.toFixed(1)}</td><td>${a.avg_daily_sold.toFixed(1)}</td><td>${(a.absorption_rate*100).toFixed(2)}%</td><td>${ic} ${a.trend}</td></tr>`
+  }).join('');
+}
+
+/* ════════════════════════════════════════════════════════════════
+   HEAT INDEX
+   ════════════════════════════════════════════════════════════════ */
+async function loadHeat(){
+  const [heat,hist]=await Promise.all([api('/analytics/market-heat'),api('/analytics/heat-history?days=30')]);
+  renderHeat(heat,'heatFull');
+
+  kill('heat-trend');
+  const areas=Object.keys(hist);
+  const lbl=areas.length?hist[areas[0]].map(d=>d.date.slice(5)):[];
+  C['heat-trend']=new Chart($('#cHeatTrend'),{type:'line',data:{labels:lbl,datasets:areas.map((a,i)=>({
+    label:a,data:hist[a].map(d=>d.value),borderColor:COLORS[i%COLORS.length],tension:.4,pointRadius:0,borderWidth:2
+  }))},options:cOpts({scales:{x:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}},y:{min:0,max:100,ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}}}})});
+
+  kill('heat-radar');
+  if(heat.areas.length){
+    C['heat-radar']=new Chart($('#cHeatRadar'),{type:'radar',data:{
+      labels:heat.areas[0].components.map(c=>c.name),
+      datasets:heat.areas.slice(0,4).map((a,i)=>({label:a.area,data:a.components.map(c=>c.value),borderColor:COLORS[i],backgroundColor:COLORS[i]+'22',pointRadius:3}))
+    },options:{responsive:true,maintainAspectRatio:false,
+      scales:{r:{min:0,max:100,ticks:{color:'#64748b',backdropColor:'transparent',stepSize:25},grid:{color:'#232a3b'},pointLabels:{color:'#94a3b8',font:{size:10}}}},
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}}}}});
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   COMPETITOR BENCHMARKING
+   ════════════════════════════════════════════════════════════════ */
+async function loadBenchmark(){
+  const data=await api('/analytics/competitor-benchmark');
+  const comps=data.competitors||[];
+
+  // Table
+  const tb=$('#benchTbl tbody');
+  tb.innerHTML=comps.map(c=>{
+    const rc=c.rank<=3?`rank-${c.rank}`:'rank-n';
+    const dims=c.dimensions;
+    function miniBar(dim){
+      const s=dims[dim]?.score||0;
+      return`<div class="bench-bar"><div class="bench-track"><div class="bench-fill" style="width:${s}%;background:${benchColor(s)}"></div></div><span class="bench-val">${s.toFixed(0)}</span></div>`;
+    }
+    return`<tr>
+      <td><span class="rank-badge ${rc}">${c.rank}</span></td>
+      <td class="name">${c.competitor_name}</td>
+      <td><div class="bench-bar"><div class="bench-track"><div class="bench-fill" style="width:${c.benchmark_score}%;background:${benchColor(c.benchmark_score)}"></div></div><span class="bench-val" style="color:${benchColor(c.benchmark_score)}">${c.benchmark_score.toFixed(1)}</span></div></td>
+      <td>${miniBar('pricing_competitiveness')}</td>
+      <td>${miniBar('market_coverage')}</td>
+      <td>${miniBar('portfolio_diversity')}</td>
+      <td>${miniBar('freshness')}</td>
+      <td>${miniBar('price_aggressiveness')}</td>
+      <td>${miniBar('area_dominance')}</td>
+    </tr>`;
+  }).join('');
+
+  // Bar chart
+  kill('bench-bar');
+  C['bench-bar']=new Chart($('#cBenchBar'),{type:'bar',data:{
+    labels:comps.map(c=>c.competitor_name),
+    datasets:[{label:'Benchmark Score',data:comps.map(c=>c.benchmark_score),backgroundColor:comps.map(c=>benchColor(c.benchmark_score)+'cc'),borderRadius:6}]
+  },options:cOpts({indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{min:0,max:100,ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}},y:{ticks:{color:'#94a3b8',font:{size:11}},grid:{color:'#232a3b'}}}})});
+
+  // Radar
+  kill('bench-radar');
+  const dimNames=['Pricing','Coverage','Diversity','Freshness','Aggressiveness','Dominance'];
+  const dimKeys=['pricing_competitiveness','market_coverage','portfolio_diversity','freshness','price_aggressiveness','area_dominance'];
+  C['bench-radar']=new Chart($('#cBenchRadar'),{type:'radar',data:{
+    labels:dimNames,
+    datasets:comps.slice(0,5).map((c,i)=>({
+      label:c.competitor_name,
+      data:dimKeys.map(k=>c.dimensions[k]?.score||0),
+      borderColor:COLORS[i],backgroundColor:COLORS[i]+'22',pointRadius:3
+    }))
+  },options:{responsive:true,maintainAspectRatio:false,
+    scales:{r:{min:0,max:100,ticks:{color:'#64748b',backdropColor:'transparent',stepSize:25},grid:{color:'#232a3b'},pointLabels:{color:'#94a3b8',font:{size:11}}}},
+    plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{size:11}}}}}});
+}
+
+/* ════════════════════════════════════════════════════════════════
+   INVENTORY AGING
+   ════════════════════════════════════════════════════════════════ */
+async function loadAging(){
+  const data=await api('/analytics/inventory-aging');
+
+  // KPIs
+  $('#ak-total').textContent=fmtN(data.total_active);
+  const s=data.summary_stats||{};
+  $('#ak-avg').textContent=(s.avg||0).toFixed(0)+'d';
+  $('#ak-med').textContent=(s.median||0)+'d';
+  $('#ak-stale').textContent=data.stale_inventory_rate.toFixed(1)+'%';
+
+  // Aging distribution bar
+  kill('aging-dist');
+  const bands=data.aging_distribution||[];
+  const agingColors=['#10b981','#3b82f6','#8b5cf6','#f59e0b','#f97316','#ef4444'];
+  C['aging-dist']=new Chart($('#cAgingDist'),{type:'bar',data:{
+    labels:bands.map(b=>b.band),
+    datasets:[{label:'Listings',data:bands.map(b=>b.count),backgroundColor:agingColors.map(c=>c+'cc'),borderRadius:5}]
+  },options:cOpts({plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}},y:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}}}})});
+
+  // By property type
+  kill('aging-type');
+  const byType=data.by_property_type||[];
+  C['aging-type']=new Chart($('#cAgingType'),{type:'bar',data:{
+    labels:byType.map(t=>t.property_type),
+    datasets:[
+      {label:'Avg DOM',data:byType.map(t=>t.avg_dom),backgroundColor:'#3b82f6cc',borderRadius:5},
+      {label:'Median DOM',data:byType.map(t=>t.median_dom),backgroundColor:'#8b5cf6cc',borderRadius:5}
+    ]
+  },options:cOpts()});
+
+  // By price bracket
+  kill('aging-price');
+  const byPrice=data.by_price_bracket||[];
+  C['aging-price']=new Chart($('#cAgingPrice'),{type:'bar',data:{
+    labels:byPrice.map(b=>b.bracket),
+    datasets:[
+      {label:'Avg DOM',data:byPrice.map(b=>b.avg_dom),backgroundColor:'#f59e0bcc',borderRadius:5},
+      {label:'Median DOM',data:byPrice.map(b=>b.median_dom),backgroundColor:'#f97316cc',borderRadius:5}
+    ]
+  },options:cOpts()});
+
+  // At-risk table
+  const rtb=$('#riskTbl tbody');
+  const risk=data.at_risk_listings||[];
+  if(!risk.length){
+    rtb.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--c-text3);padding:24px">No at-risk listings found</td></tr>';
+  } else {
+    rtb.innerHTML=risk.map(r=>`<tr>
+      <td class="name" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.title}">${r.title}</td>
+      <td>${r.area}</td>
+      <td>${fmt(r.price)}</td>
+      <td><strong style="color:var(--c-red)">${r.days_on_market}d</strong></td>
+      <td>${r.area_avg_dom.toFixed(0)}d</td>
+      <td><span class="pill pill-neg">${r.overage_factor.toFixed(1)}×</span></td>
+    </tr>`).join('');
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   MARKET OPPORTUNITY
+   ════════════════════════════════════════════════════════════════ */
+async function loadOpportunity(){
+  const data=await api('/analytics/market-opportunity');
+  const areaScores=data.area_scores||[];
+  const segments=data.segments||[];
+  const top=data.top_opportunities||[];
+
+  // Area opportunity tiles
+  const grid=$('#oppGrid');
+  grid.innerHTML=areaScores.map(a=>{
+    const cls=a.opportunity_score<=30?'opp-low':a.opportunity_score<=50?'opp-moderate':a.opportunity_score<=70?'opp-good':'opp-strong';
+    return`<div class="opp-tile ${cls}"><div class="o-area">${a.area}</div><div class="o-val">${a.opportunity_score.toFixed(0)}</div><div class="o-label">${a.label}</div></div>`;
+  }).join('');
+
+  // Top opportunities bar chart
+  kill('opp-bar');
+  C['opp-bar']=new Chart($('#cOppBar'),{type:'bar',data:{
+    labels:top.map(s=>s.area+' · '+s.property_type),
+    datasets:[{label:'Opportunity Score',data:top.map(s=>s.opportunity_score),
+      backgroundColor:top.map(s=>s.opportunity_score>70?'#f59e0bcc':s.opportunity_score>50?'#10b981cc':s.opportunity_score>30?'#3b82f6cc':'#64748bcc'),borderRadius:6}]
+  },options:cOpts({indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{min:0,max:100,ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}},y:{ticks:{color:'#94a3b8',font:{size:10}},grid:{color:'#232a3b'}}}})});
+
+  // Radar for top 4 segments
+  kill('opp-radar');
+  const compNames=['Supply Gap','Momentum','Low Comp','Absorption','Sentiment','Valuation'];
+  const compKeys=['supply_gap','price_momentum','low_competition','high_absorption','positive_sentiment','under_valuation'];
+  C['opp-radar']=new Chart($('#cOppRadar'),{type:'radar',data:{
+    labels:compNames,
+    datasets:top.slice(0,4).map((s,i)=>({
+      label:s.area+' · '+s.property_type,
+      data:compKeys.map(k=>s.components[k]?.score||0),
+      borderColor:COLORS[i],backgroundColor:COLORS[i]+'22',pointRadius:3
+    }))
+  },options:{responsive:true,maintainAspectRatio:false,
+    scales:{r:{min:0,max:100,ticks:{color:'#64748b',backdropColor:'transparent',stepSize:25},grid:{color:'#232a3b'},pointLabels:{color:'#94a3b8',font:{size:11}}}},
+    plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{size:10}}}}}});
+
+  // Full segments table
+  const stb=$('#oppTbl tbody');
+  stb.innerHTML=segments.map(s=>{
+    const lc=s.label==='Strong'?'color:var(--c-amber)':s.label==='Good'?'color:var(--c-green)':s.label==='Moderate'?'color:var(--c-cyan)':'color:var(--c-text3)';
+    return`<tr>
+      <td><strong>${s.area}</strong></td>
+      <td>${s.property_type}</td>
+      <td>${s.active_listings}</td>
+      <td><strong style="${lc}">${s.opportunity_score.toFixed(1)}</strong></td>
+      <td><span style="${lc}">${s.label}</span></td>
+      <td>${(s.components.supply_gap?.score||0).toFixed(0)}</td>
+      <td>${(s.components.price_momentum?.score||0).toFixed(0)}</td>
+      <td>${(s.components.low_competition?.score||0).toFixed(0)}</td>
+      <td>${(s.components.high_absorption?.score||0).toFixed(0)}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ════════════════════════════════════════════════════════════════
+   COMPETITORS
+   ════════════════════════════════════════════════════════════════ */
+async function loadComp(){
+  const [comps,comp]=await Promise.all([api('/competitors'),api('/analytics/price-comparison')]);
+
+  const tb=$('#compTbl tbody');
+  tb.innerHTML=comps.map(c=>{
+    const m=comp.find(x=>x.competitor_id===c.id);
+    return`<tr>
+      <td class="name">${c.name}</td>
+      <td><div style="display:flex;align-items:center;gap:8px"><div class="share-bar"><div class="fill" style="width:${c.market_share_pct*4}%"></div></div><span>${c.market_share_pct}%</span></div></td>
+      <td>${c.listing_count}</td><td>${fmt(c.avg_price)}</td>
+      <td>${m?fmt(m.avg_price_per_sqft):'—'}</td><td>${m?m.avg_days_on_market.toFixed(0)+'d':'—'}</td></tr>`
+  }).join('');
+
+  kill('share');
+  C['share']=new Chart($('#cShare'),{type:'doughnut',data:{labels:comps.map(c=>c.name),datasets:[{data:comps.map(c=>c.market_share_pct),backgroundColor:COLORS,borderColor:'#171c28',borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:'#94a3b8',font:{size:11},padding:10}}}}});
+
+  kill('comp-price');
+  C['comp-price']=new Chart($('#cCompPrice'),{type:'bar',data:{labels:comp.map(c=>c.competitor_name),datasets:[{label:'Avg Price',data:comp.map(c=>c.avg_price),backgroundColor:COLORS.map(c=>c+'cc'),borderRadius:5}]},
+    options:cOpts({plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#64748b',font:{size:10},callback:v=>fmt(v)},grid:{color:'#232a3b'}},y:{ticks:{color:'#64748b',font:{size:9}},grid:{color:'#232a3b'}}},indexAxis:'y'})});
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ALERTS
+   ════════════════════════════════════════════════════════════════ */
+async function loadAlerts(f){
+  const p=f?`&alert_type=${f}`:'';
+  const a=await api(`/alerts?limit=50${p}`);
+  renderAlerts(a,'alertsFull');
+}
+
+/* ════════════════════════════════════════════════════════════════
+   NEWS & SOCIAL
+   ════════════════════════════════════════════════════════════════ */
+async function loadNews(){
+  const [news,social,sent]=await Promise.all([api('/news?limit=30'),api('/social-media?limit=30'),api('/social-media/sentiment-summary')]);
+
+  renderNews(news,'newsFull');
+
+  const sc=$('#socialFull');
+  sc.innerHTML=social.length?social.map(p=>`
+    <div class="feed-row">
+      <div class="f-title"><span class="plat plat-${p.platform}">${p.platform}</span> ${p.content}</div>
+      <div class="f-meta"><span>@${p.author}</span><span>${p.area||'General'}</span>${pill(p.sentiment_score)}<span>👍 ${p.engagement_score.toFixed(0)}</span><span>${ago(p.posted_at)}</span></div>
+    </div>`).join(''):'<div class="empty"><div class="e-icon">💬</div><p>No social posts yet</p></div>';
+
+  kill('sentiment');
+  C['sentiment']=new Chart($('#cSentiment'),{type:'bar',data:{
+    labels:sent.map(s=>s.platform[0].toUpperCase()+s.platform.slice(1)),
+    datasets:[{label:'Avg Sentiment',data:sent.map(s=>s.avg_sentiment),backgroundColor:sent.map(s=>s.avg_sentiment>=0?'#10b981cc':'#ef4444cc'),borderRadius:5}]
+  },options:cOpts({plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}},y:{min:-1,max:1,ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}}}})});
+}
+
+/* ════════════════════════════════════════════════════════════════
+   RENDERERS
+   ════════════════════════════════════════════════════════════════ */
+function renderPriceChart(data,canvasId,chartId){
+  kill(chartId);
+  const lbl=data.data_points.map(d=>d.date.slice(5));
+  C[chartId]=new Chart($('#'+canvasId),{type:'line',data:{labels:lbl,datasets:[
+    {label:'Avg Price',data:data.data_points.map(d=>d.avg_price),borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.1)',fill:true,tension:.4,pointRadius:2,borderWidth:2},
+    {label:'Median',data:data.data_points.map(d=>d.median_price),borderColor:'#10b981',borderDash:[5,5],tension:.4,pointRadius:0,borderWidth:1.5}
+  ]},options:cOpts({scales:{x:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#232a3b'}},y:{ticks:{color:'#64748b',font:{size:10},callback:v=>fmt(v)},grid:{color:'#232a3b'}}}})});
+}
+
+function renderHeat(data,id){
+  const el=$('#'+id);
+  el.innerHTML=data.areas.map(a=>{
+    const cls=a.heat_index<=20?'heat-cold':a.heat_index<=40?'heat-cool':a.heat_index<=60?'heat-warm':a.heat_index<=80?'heat-hot':'heat-fire';
+    return`<div class="heat-tile ${cls}"><div class="h-area">${a.area}</div><div class="h-val">${a.heat_index.toFixed(0)}</div><div class="h-label">${a.label}</div></div>`
+  }).join('');
+}
+
+function renderAlerts(arr,id){
+  const el=$('#'+id);
+  if(!arr.length){el.innerHTML='<div class="empty"><div class="e-icon">🔔</div><p>No alerts</p></div>';return}
+  const icons={price_change:'💰',velocity_spike:'⚡',heat_index:'🔥',sentiment_shift:'📊'};
+  el.innerHTML=arr.map(a=>`
+    <div class="alert-row${a.is_read?'':' unread'}">
+      <div class="alert-dot ${a.severity}">${icons[a.alert_type]||'⚠️'}</div>
+      <div class="alert-body"><div class="title">${a.title}</div><div class="meta">${a.area||'Global'} · ${ago(a.created_at)} · ${a.severity}</div></div>
+    </div>`).join('');
+}
+
+function renderNews(arr,id){
+  const el=$('#'+id);
+  if(!arr.length){el.innerHTML='<div class="empty"><div class="e-icon">📰</div><p>No news yet</p></div>';return}
+  el.innerHTML=arr.map(a=>`
+    <div class="feed-row"><div class="f-title">${a.title}</div>
+    <div class="f-meta"><span>${a.source||'Unknown'}</span><span>${a.area||'General'}</span>${pill(a.sentiment_score)}<span>${ago(a.published_at)}</span></div></div>`).join('');
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ACTIONS
+   ════════════════════════════════════════════════════════════════ */
+async function seedData(){
+  const b=$('#seedBtn');b.disabled=true;b.textContent='⏳ Loading...';
+  try{
+    await fetch(API+'/seed',{method:'POST'});
+    b.textContent='✅ Done!';hasData=true;
+    setTimeout(()=>{b.textContent='📊 Load Demo Data';b.disabled=false},1200);
+    go('dashboard');
+  }catch(e){b.textContent='❌ Failed';setTimeout(()=>{b.textContent='📊 Load Demo Data';b.disabled=false},2000);console.error(e)}
+}
+
+/* ── boot ──────────────────────────────────────────────────────── */
+go('dashboard');
+</script>
+</body>
+</html>

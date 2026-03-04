@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  market-intelligence:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: market-intelligence-dashboard
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./market_intelligence.db
+      - LISTINGS_INTERVAL=3600
+      - NEWS_INTERVAL=1800
+      - SOCIAL_INTERVAL=900
+      - PRICE_ALERT_PCT=5.0
+      - VELOCITY_SPIKE_X=2.0
+      - HEAT_ALERT=80.0
+    volumes:
+      - market_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  market_data:
+
